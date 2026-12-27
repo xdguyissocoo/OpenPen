@@ -1,0 +1,8 @@
+logs/*
+!logs/.gitkeep
+wordlists/custom.txt
+*.cap
+*.csv
+*.hccapx
+__pycache__/
+*.pyc
