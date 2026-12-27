@@ -125,15 +125,15 @@ wifi_crack() {
 
 menu_wifi() {
     while true; do
-        section "01  WI-FI AUDIT / HANDSHAKE RECOVERY"
-        printf '  %s1)%s Capability check & Termux notes\n' "${C_GREEN}" "${C_RESET}"
-        printf '  %s2)%s List wireless interfaces\n' "${C_GREEN}" "${C_RESET}"
-        printf '  %s3)%s Enable monitor mode\n' "${C_GREEN}" "${C_RESET}"
-        printf '  %s4)%s Scan / capture nearby networks\n' "${C_GREEN}" "${C_RESET}"
-        printf '  %s5)%s Capture WPA handshake (own AP / lab)\n' "${C_GREEN}" "${C_RESET}"
-        printf '  %s6)%s Crack captured handshake with wordlist\n' "${C_GREEN}" "${C_RESET}"
-        printf '  %s7)%s Restore managed mode\n' "${C_GREEN}" "${C_RESET}"
-        printf '  %s0)%s Back to main menu\n' "${C_YELLOW}" "${C_RESET}"
+        ui_top "01  WI-FI AUDIT / HANDSHAKE RECOVERY" "Own network / authorized lab only"
+        ui_row "1)" "Capability check & Termux / Linux notes" "$(ui_status_badge aircrack-ng)"
+        ui_row "2)" "List wireless interfaces" "$(ui_status_badge iw)"
+        ui_row "3)" "Enable monitor mode" "root"
+        ui_row "4)" "Scan / capture nearby networks" "airodump-ng"
+        ui_row "5)" "Capture WPA handshake (own AP / lab)" "opt-in deauth"
+        ui_row "6)" "Crack captured handshake with wordlist" "aircrack-ng"
+        ui_row "7)" "Restore managed mode" ""
+        ui_row "0)" "Back to main menu" ""
         prompt_default "Choose" "0" c
         case "$c" in
             1) wifi_status ;;

@@ -77,11 +77,11 @@ EOF
 
 menu_stress() {
     while true; do
-        section "04  LOAD / STRESS TESTING (AUTHORIZED)"
-        printf '  %s1)%s HTTP load test (wrk / ab / built-in Python)\n' "${C_GREEN}" "${C_RESET}"
-        printf '  %s2)%s TCP connect load test (built-in Python)\n' "${C_GREEN}" "${C_RESET}"
-        printf '  %s3)%s Safety limits & rules\n' "${C_GREEN}" "${C_RESET}"
-        printf '  %s0)%s Back to main menu\n' "${C_YELLOW}" "${C_RESET}"
+        ui_top "04  LOAD / RESILIENCE TESTING" "Single-source · capped · authorized"
+        ui_row "1)" "HTTP load test (wrk / ab / Python)" "capped"
+        ui_row "2)" "TCP connect load test" "stdlib"
+        ui_row "3)" "Safety limits & rules" "info"
+        ui_row "0)" "Back to main menu" ""
         prompt_default "Choose" "0" c
         case "$c" in
             1) stress_http ;;

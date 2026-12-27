@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
-# OpenPen :: FIGlet-style banner, disclaimer and authorization gate
+# OpenPen :: gradient FIGlet-style banner, disclaimer and authorization gate
 
-# FIGlet "standard"-style art for OPENPEN (used when figlet is unavailable
-# or the terminal is too narrow for a centred figlet render).
+# Built-in FIGlet "standard"-style art (6 rows, 56 columns).
 OPENPEN_ART_BIG='
   ____   _____   ______  _   _   _____   ______  _   _  
  / __ \ |  __ \ |  ____|| \ | | |  __ \ |  ____|| \ | | 
@@ -11,38 +10,66 @@ OPENPEN_ART_BIG='
 | |__| || |     | |____ | | \_| | |     | |____ | | \_| 
  \____/ |_|     |______||_|  \_||_|     |______||_|  \_|'
 
+# Compact 4-row art for narrow phone terminals (28 columns).
 OPENPEN_ART_SMALL='
   ___  _  _  ___  ___  _  _ 
- / __|| \| || _ || __|| \| |
+ / __|| \| || _ || __|| \| | 
  \__ \| .` || _/| _| | .` | 
  |___/|_|\_||___||___||_|\_|'
 
+_gradient_color() {
+    local idx="$1"
+    if [[ -z "${NO_COLOR:-}" ]]; then
+        if [[ "${_USE256:-0}" -eq 1 ]]; then
+            printf '\033[38;5;%sm' "${_P256[$(( idx % ${#_P256[@]} ))]}"
+        else
+            printf '\033[1;%sm' "${_P16[$(( idx % ${#_P16[@]} ))]}"
+        fi
+    fi
+}
+
+_print_gradient_art() {
+    local line i=0
+    while IFS= read -r line; do
+        [[ -z "$line" ]] && continue
+        printf '%s%s%s\n' "$(_gradient_color "$i")" "$line" "${C_RESET}"
+        i=$(( i + 1 ))
+    done
+}
+
 openpen_banner() {
-    local cols="${COLUMNS:-0}"
-    if [[ "$cols" == "0" || -z "$cols" ]] && command -v tput >/dev/null 2>&1; then
-        cols="$(tput cols 2>/dev/null || echo 80)"
-    fi
-    [[ "$cols" =~ ^[0-9]+$ ]] || cols=80
+    ui_init
+    local bar="$(ui_repeat '═' "$UI_W")"
+    local thin="$(ui_repeat '─' "$UI_W")"
+    printf '%s╔%s╗%s\n' "${C_PRIMARY}" "$bar" "${C_RESET}"
 
-    if command -v figlet >/dev/null 2>&1 && (( cols >= 60 )); then
-        printf '%s\n' "${C_RED}${C_BOLD}$(figlet -f standard OPENPEN)${C_RESET}"
-    elif (( cols >= 58 )); then
-        printf '%s\n' "${C_RED}${C_BOLD}${OPENPEN_ART_BIG}${C_RESET}"
+    if command -v figlet >/dev/null 2>&1 && (( UI_W >= 58 )); then
+        figlet -f standard OPENPEN | _print_gradient_art
+    elif (( UI_W >= 58 )); then
+        printf '%s\n' "${OPENPEN_ART_BIG}" | _print_gradient_art
     else
-        printf '%s\n' "${C_RED}${C_BOLD}${OPENPEN_ART_SMALL}${C_RESET}"
+        printf '%s\n' "${OPENPEN_ART_SMALL}" | _print_gradient_art
     fi
 
-    printf '%s\n' "${C_DIM}  ─────────────────────────────────────────────────────────────${C_RESET}"
-    printf '  %sOpen-source authorized penetration testing toolkit%s  %s[v%s]%s\n' \
-        "${C_CYAN}${C_BOLD}" "${C_RESET}" "${C_DIM}" "${OPENPEN_VERSION}" "${C_RESET}"
-    printf '  %s%s%s\n' "${C_YELLOW}" "FOR YOUR OWN DEVICE / LAB ONLY — OR WITH EXPLICIT WRITTEN PERMISSION" "${C_RESET}"
-    printf '%s\n' "${C_DIM}  ─────────────────────────────────────────────────────────────${C_RESET}"
+    printf '%s╠%s╣%s\n' "${C_PRIMARY}" "$thin" "${C_RESET}"
+    local tagline=' Open-source authorized security toolkit'
+    local pad=$(( UI_W - 2 - ${#tagline} - 9 ))
+    (( pad < 1 )) && pad=1
+    printf '%s║%s%s%s  %s[v%s]%s%s║%s\n' \
+        "${C_PRIMARY}" "${C_CYAN}${C_BOLD}" "$tagline" "${C_RESET}" \
+        "${C_DIM}" "${OPENPEN_VERSION}" "${C_RESET}" "$(ui_repeat ' ' "$pad")" "${C_PRIMARY}"
+    local warn=' ONLY YOUR OWN DEVICE / LAB — OR WITH EXPLICIT PERMISSION'
+    local wpad=$(( UI_W - 2 - ${#warn} ))
+    (( wpad < 0 )) && wpad=0
+    printf '%s║%s%s%s%s║%s\n' \
+        "${C_PRIMARY}" "${C_YELLOW}${C_BOLD}" "$warn" "$(ui_repeat ' ' "$wpad")" "${C_RESET}${C_PRIMARY}" ""
+    printf '%s╚%s╝%s\n' "${C_PRIMARY}" "$bar" "${C_RESET}"
 }
 
 openpen_disclaimer() {
-    printf '\n%s\n' "${C_RED}${C_BOLD}╔══════════════════════════════════════════════════════════════════╗${C_RESET}"
-    printf '%s\n' "${C_RED}${C_BOLD}║                    LEGAL & ETHICAL USE NOTICE                    ║${C_RESET}"
-    printf '%s\n' "${C_RED}${C_BOLD}╚══════════════════════════════════════════════════════════════════╝${C_RESET}"
+    local bar="$(ui_repeat '═' "$(( UI_W - 2 ))")"
+    printf '\n%s╔═ LEGAL & ETHICAL USE NOTICE %s╗%s\n' "${C_RED}${C_BOLD}" \
+        "$(ui_repeat '═' "$(( UI_W - 31 ))")" "${C_RESET}"
     cat <<'EOF'
 
   USE WITH YOUR OWN DEVICE ONLY — OR ONLY IF YOU HAVE EXPLICIT
@@ -53,23 +80,26 @@ openpen_disclaimer() {
   local laws (e.g. CFAA, Computer Misuse Act, IT Act) and ISP policies.
 
   By continuing you accept full responsibility for your actions.
-  The authors of OpenPen provide this software "as is", for lawful
-  education, CTFs, lab environments and authorized security assessments
-  only, and accept no liability for misuse.
+  OpenPen is provided "as is" for lawful education, CTFs, lab environments
+  and authorized security assessments only, with no liability for misuse.
 
 EOF
+    printf '%s╚%s╝%s\n' "${C_RED}${C_BOLD}" "$bar" "${C_RESET}"
 }
 
 # Confirm authorization before any active/offensive module.
-# Usage: openpen_auth_gate "Module name" "Target (if known)"
-# Sets OPENPEN_AUTH_OK=1 for this invocation.
 openpen_auth_gate() {
     local module="$1"
     local target="${2:-not specified}"
-    printf '\n%s[!] AUTHORIZATION REQUIRED — %s%s\n' "${C_YELLOW}${C_BOLD}" "${module}" "${C_RESET}"
-    printf '    Target: %s\n' "${target}"
-    printf '    %sOnly proceed on hardware/networks you own or have written permission to test.%s\n' \
-        "${C_RED}" "${C_RESET}"
+    local w=$(( UI_W - 4 ))
+    (( w < 20 )) && w=20
+    local border="${C_YELLOW}│${C_RESET}"
+    printf '\n%s┌─ AUTHORIZATION REQUIRED %s┐%s\n' "${C_YELLOW}${C_BOLD}" \
+        "$(ui_repeat '─' "$(( UI_W - 27 > 1 ? UI_W - 27 : 1 ))")" "${C_RESET}"
+    printf '%s %-*s %s\n' "$border" "$w" "Module: ${module}" "$border"
+    printf '%s %-*s %s\n' "$border" "$w" "Target : ${target}" "$border"
+    printf '%s %-*s %s\n' "$border" "$w" "Only hardware/networks you own or hold written permission for." "$border"
+    printf '%s%s┘%s\n' "${C_YELLOW}" "$(ui_repeat '─' "$(( UI_W - 2 ))")" "${C_RESET}"
     printf '    Type %sI HAVE PERMISSION%s to continue (anything else aborts): ' \
         "${C_GREEN}${C_BOLD}" "${C_RESET}"
     local answer=""

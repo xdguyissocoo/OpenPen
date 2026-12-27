@@ -8,9 +8,8 @@ fi
 
 set -u
 
-OPENPEN_VERSION="1.0.0"
+OPENPEN_VERSION="1.2.0"
 
-# Resolve the real directory even when launched through a symlink in $PREFIX/bin.
 _SELF="${BASH_SOURCE[0]}"
 while [[ -L "$_SELF" ]]; do
     _LINK="$(readlink "$_SELF")"
@@ -22,6 +21,8 @@ export OPENPEN_VERSION
 
 # shellcheck source=lib/common.sh
 source "${OPENPEN_HOME}/lib/common.sh"
+# shellcheck source=lib/ui.sh
+source "${OPENPEN_HOME}/lib/ui.sh"
 # shellcheck source=lib/banner.sh
 source "${OPENPEN_HOME}/lib/banner.sh"
 # shellcheck source=lib/utils.sh
@@ -41,63 +42,120 @@ source "${OPENPEN_HOME}/lib/recon.sh"
 # shellcheck source=lib/deps.sh
 source "${OPENPEN_HOME}/lib/deps.sh"
 
+ui_init
+
 openpen_help() {
     cat <<EOF
-OpenPen v${OPENPEN_VERSION} — authorized penetration testing toolkit (Termux / Linux)
+OpenPen v${OPENPEN_VERSION} — authorized security toolkit (Termux / Linux)
 
 USE WITH YOUR OWN DEVICE ONLY — OR ONLY WITH EXPLICIT WRITTEN PERMISSION.
 
 Usage:
   openpen [command]
 
-Commands (skip the interactive menu):
-  wifi        Wi-Fi audit & handshake recovery
-  hashes      Hash identification & cracking
-  passwords   Service login / password audit
-  stress      Authorized load & resilience testing
-  phishing    Localhost phishing awareness simulation
-  recon       Network recon & vulnerability scan
-  utils       Wordlist generator & encoders
-  deps        Dependency checker / installer
-  disclaimer  Show legal & ethical use notice
-  check       Print installed/missing optional tools
-  help        Show this help
-  version     Show version
+Commands (jump straight to a module):
+  wifi / hashes / passwords / stress / phishing / recon / utils / deps
+  disclaimer   Show legal & ethical use notice
+  check        Show installed/missing optional tools
+  update       Pull the latest version with git and refresh the launcher
+  theme        Show how to switch color themes (or: OPENPEN_THEME=matrix openpen)
+  help         Show this help
+  version      Show version
 
-Install (Termux):
-  pkg install -y git python3
+Install on Termux:
+  pkg install -y git python3 curl
   git clone https://github.com/xdguyissocoo/OpenPen.git
   cd OpenPen && bash install.sh
+
+Install on Linux PC:
+  git clone https://github.com/xdguyissocoo/OpenPen.git
+  cd OpenPen && bash install.sh        # asks user-local or system-wide
 
 EOF
 }
 
 openpen_quickcheck() {
-    printf 'OpenPen v%s — %s\n' "${OPENPEN_VERSION}" "${OPENPEN_HOME}"
-    for c in bash python3 git figlet nmap aircrack-ng hashcat john hydra wrk ab dig whois; do
-        if have_cmd "$c"; then printf '  %s[ok]%s %s\n' "${C_GREEN}" "${C_RESET}" "$c"
-        else printf '  %s[--]%s %s\n' "${C_DIM}" "${C_RESET}" "$c"; fi
+    ui_init
+    printf '%sOpenPen v%s%s  ·  %s\n' "${C_PRIMARY}${C_BOLD}" "${OPENPEN_VERSION}" "${C_RESET}" "${OPENPEN_HOME}"
+    printf '%sTheme: %s  ·  Package manager: %s  ·  Root: %s%s\n' \
+        "${C_DIM}" "${OPENPEN_THEME}" "$(pkg_manager)" "$([[ $(id -u) -eq 0 ]] && echo yes || echo no)" "${C_RESET}"
+    ui_bar
+    for c in bash python3 git figlet nmap aircrack-ng hashcat john hydra wrk ab dig whois openssl; do
+        if have_cmd "$c"; then printf '  %s✓%s %s\n' "${C_GREEN}" "${C_RESET}" "$c"
+        else printf '  %s·%s %s\n' "${C_DIM}" "${C_RESET}" "$c"; fi
+    done
+}
+
+openpen_update() {
+    section "Update OpenPen"
+    if [[ ! -d "${OPENPEN_HOME}/.git" ]]; then
+        err "No .git directory found; re-clone the repository instead."
+        return 1
+    fi
+    git -C "$OPENPEN_HOME" pull --ff-only || { err "Update failed."; return 1; }
+    bash "${OPENPEN_HOME}/install.sh" --no-prompt
+    ok "OpenPen is up to date."
+}
+
+openpen_settings() {
+    while true; do
+        ui_top "09  SETTINGS / ABOUT" "Theme, disclaimer and session log"
+        ui_row "1)" "Switch color theme (cyber / matrix / crimson)" "${OPENPEN_THEME}"
+        ui_row "2)" "Show full legal disclaimer" "read"
+        ui_row "3)" "View / clear session log" "logs"
+        ui_row "4)" "Check for updates (git pull)" "update"
+        ui_row "0)" "Back to main menu" ""
+        prompt_default "Choose" "0" c
+        case "$c" in
+            1)
+                printf '  Themes: %s1)%s cyber  %s2)%s matrix  %s3)%s crimson\n' \
+                    "${C_CYAN}" "${C_RESET}" "${C_CYAN}" "${C_RESET}" "${C_CYAN}" "${C_RESET}"
+                prompt_default "Theme" "cyber" t
+                case "$t" in
+                    1|cyber)   OPENPEN_THEME=cyber ;;
+                    2|matrix)  OPENPEN_THEME=matrix ;;
+                    3|crimson) OPENPEN_THEME=crimson ;;
+                    *) err "Unknown theme." ;;
+                esac
+                export OPENPEN_THEME
+                ui_init
+                ok "Theme set to ${OPENPEN_THEME} for this session."
+                hint "Make it permanent: export OPENPEN_THEME=${OPENPEN_THEME} in ~/.bashrc"
+                ;;
+            2) openpen_disclaimer ;;
+            3) utils_logs ;;
+            4) openpen_update ;;
+            0) return ;;
+            *) err "Invalid choice." ;;
+        esac
     done
 }
 
 main_menu() {
     while true; do
+        ui_init
         if [[ -t 1 ]]; then clear 2>/dev/null || true; fi
         openpen_banner
+        local tools_ok=0 c
+        for c in figlet nmap aircrack-ng hashcat john hydra openssl; do have_cmd "$c" && tools_ok=$(( tools_ok + 1 )); done
+        printf '\n  %sSTATUS%s  theme=%s  |  pm=%s  |  root=%s  |  optional tools=%s/7\n' \
+            "${C_PRIMARY}${C_BOLD}" "${C_RESET}" "${OPENPEN_THEME}" "$(pkg_manager)" \
+            "$([[ $(id -u) -eq 0 ]] && echo yes || echo no)" "$tools_ok"
+        ui_bar
         printf '\n  %sMAIN MENU%s\n' "${C_BOLD}" "${C_RESET}"
-        printf '  %s╭────────────────────────────────────────────────────────────╮%s\n' "${C_DIM}" "${C_RESET}"
-        printf '  %s│%s %s01)%s Wi-Fi Audit / Handshake Recovery                 %s│%s\n' "${C_DIM}" "${C_RESET}" "${C_GREEN}" "${C_RESET}" "${C_DIM}" "${C_RESET}"
-        printf '  %s│%s %s02)%s Hash Identification & Cracking                  %s│%s\n' "${C_DIM}" "${C_RESET}" "${C_GREEN}" "${C_RESET}" "${C_DIM}" "${C_RESET}"
-        printf '  %s│%s %s03)%s Password / Service Login Audit                 %s│%s\n' "${C_DIM}" "${C_RESET}" "${C_GREEN}" "${C_RESET}" "${C_DIM}" "${C_RESET}"
-        printf '  %s│%s %s04)%s Load / Stress Testing (Authorized)              %s│%s\n' "${C_DIM}" "${C_RESET}" "${C_GREEN}" "${C_RESET}" "${C_DIM}" "${C_RESET}"
-        printf '  %s│%s %s05)%s Phishing Awareness Simulation (Localhost)      %s│%s\n' "${C_DIM}" "${C_RESET}" "${C_GREEN}" "${C_RESET}" "${C_DIM}" "${C_RESET}"
-        printf '  %s│%s %s06)%s Network Recon & Vulnerability Scan             %s│%s\n' "${C_DIM}" "${C_RESET}" "${C_GREEN}" "${C_RESET}" "${C_DIM}" "${C_RESET}"
-        printf '  %s│%s %s07)%s Wordlist & Encoding Utilities                  %s│%s\n' "${C_DIM}" "${C_RESET}" "${C_GREEN}" "${C_RESET}" "${C_DIM}" "${C_RESET}"
-        printf '  %s│%s %s08)%s Dependencies / Tool Installer                  %s│%s\n' "${C_DIM}" "${C_RESET}" "${C_GREEN}" "${C_RESET}" "${C_DIM}" "${C_RESET}"
-        printf '  %s│%s %s09)%s Disclaimer & Session Log                       %s│%s\n' "${C_DIM}" "${C_RESET}" "${C_GREEN}" "${C_RESET}" "${C_DIM}" "${C_RESET}"
-        printf '  %s│%s %s00)%s Exit                                          %s│%s\n' "${C_DIM}" "${C_RESET}" "${C_YELLOW}" "${C_RESET}" "${C_DIM}" "${C_RESET}"
-        printf '  %s╰────────────────────────────────────────────────────────────╯%s\n' "${C_DIM}" "${C_RESET}"
-        prompt_default "Select an option" "0" c
+        ui_row "01)" "Wi-Fi Audit / Handshake Recovery" "$(ui_status_badge aircrack-ng)"
+        ui_row "02)" "Hash Identification & Cracking" "auto"
+        ui_row "03)" "Password / Service Login Audit" "$(ui_status_badge hydra)"
+        ui_row "04)" "Load / Resilience Testing" "capped"
+        ui_row "05)" "Phishing Awareness Lab" "localhost"
+        ui_row "06)" "Network Recon & Vulnerability Scan" "$(ui_status_badge nmap)"
+        ui_row "07)" "Wordlist, Encoders & URL Inspector" "stdlib"
+        ui_row "08)" "Dependencies / Tool Installer" "pkg"
+        ui_row "09)" "Settings, Disclaimer & Logs" "theme"
+        ui_row "00)" "Exit" ""
+        ui_bar
+        ui_tip "Every active module requires typing: I HAVE PERMISSION"
+        prompt_default "Select" "0" c
         case "$c" in
             1|01) menu_wifi ;;
             2|02) menu_hashes ;;
@@ -107,7 +165,7 @@ main_menu() {
             6|06) menu_recon ;;
             7|07) menu_utils ;;
             8|08) menu_deps ;;
-            9|09) openpen_disclaimer; utils_logs ;;
+            9|09) openpen_settings ;;
             0|00|q|Q|exit) ok "Stay legal. Goodbye."; return 0 ;;
             *) err "Invalid option. Choose 00-09." ;;
         esac
@@ -121,9 +179,16 @@ openpen_log "SESSION START" "version=${OPENPEN_VERSION} args=${*:-interactive}"
 case "${1:-}" in
     --help|-h|help) openpen_help ;;
     --version|-v|version) printf 'OpenPen v%s\n' "${OPENPEN_VERSION}" ;;
-    --disclaimer|disclaimer) openpen_banner; openpen_disclaimer ;;
+    --disclaimer|disclaimer) ui_init; openpen_banner; openpen_disclaimer ;;
     --check|check) openpen_quickcheck ;;
-    --banner) openpen_banner ;;
+    --banner) ui_init; openpen_banner ;;
+    --update|update) openpen_update ;;
+    --theme|theme)
+        printf 'Set a theme with an environment variable, e.g.:\n'
+        printf '  OPENPEN_THEME=matrix openpen\n'
+        printf '  OPENPEN_THEME=crimson openpen\n'
+        printf 'Available: cyber (default), matrix, crimson\n'
+        ;;
     wifi) menu_wifi ;;
     hashes|hash) menu_hashes ;;
     passwords|password) menu_passwords ;;
@@ -133,6 +198,7 @@ case "${1:-}" in
     utils) menu_utils ;;
     deps) menu_deps ;;
     "")
+        ui_init
         if [[ -t 1 ]]; then clear 2>/dev/null || true; fi
         openpen_banner
         openpen_disclaimer

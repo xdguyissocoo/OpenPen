@@ -113,13 +113,13 @@ PY
 
 menu_recon() {
     while true; do
-        section "06  NETWORK RECON & VULNERABILITY SCAN"
-        printf '  %s1)%s Show local network / routing / ARP info\n' "${C_GREEN}" "${C_RESET}"
-        printf '  %s2)%s Host discovery (own subnet)\n' "${C_GREEN}" "${C_RESET}"
-        printf '  %s3)%s Port & service scan\n' "${C_GREEN}" "${C_RESET}"
-        printf '  %s4)%s Safe vulnerability script scan (nmap --script safe)\n' "${C_GREEN}" "${C_RESET}"
-        printf '  %s5)%s DNS / WHOIS lookup\n' "${C_GREEN}" "${C_RESET}"
-        printf '  %s0)%s Back to main menu\n' "${C_YELLOW}" "${C_RESET}"
+        ui_top "06  NETWORK RECON & VULN SCAN" "Private ranges by default"
+        ui_row "1)" "Local network / routing / ARP info" "ip"
+        ui_row "2)" "Host discovery (own subnet)" "$(ui_status_badge nmap)"
+        ui_row "3)" "Port & service scan" "nmap / stdlib"
+        ui_row "4)" "Safe vulnerability script scan" "--script safe"
+        ui_row "5)" "DNS / WHOIS lookup" "dig / stdlib"
+        ui_row "0)" "Back to main menu" ""
         prompt_default "Choose" "0" c
         case "$c" in
             1) recon_netinfo ;;

@@ -57,6 +57,17 @@ require_cmd() {
 
 have_cmd() { command -v "$1" >/dev/null 2>&1; }
 
+# Detect the available package manager: pkg (Termux), apt, dnf, pacman, zypper.
+pkg_manager() {
+    if [[ -n "${PREFIX:-}" ]] && have_cmd pkg; then echo pkg
+    elif have_cmd apt-get; then echo apt
+    elif have_cmd dnf; then echo dnf
+    elif have_cmd pacman; then echo pacman
+    elif have_cmd zypper; then echo zypper
+    else echo unknown
+    fi
+}
+
 is_termux() {
     [[ -n "${PREFIX:-}" && "${PREFIX}" == *com.termux* ]] || \
     [[ -n "${PREFIX:-}" && -d "${PREFIX}/etc/apt" && -x "${PREFIX}/bin/pkg" ]]

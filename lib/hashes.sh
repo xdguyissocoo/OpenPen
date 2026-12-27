@@ -99,12 +99,12 @@ hash_verify() {
 
 menu_hashes() {
     while true; do
-        section "02  HASH IDENTIFICATION & CRACKING"
-        printf '  %s1)%s Identify hash type\n' "${C_GREEN}" "${C_RESET}"
-        printf '  %s2)%s Crack hash with wordlist (hashcat / john / Python)\n' "${C_GREEN}" "${C_RESET}"
-        printf '  %s3)%s Generate hashes (string or file)\n' "${C_GREEN}" "${C_RESET}"
-        printf '  %s4)%s Verify a candidate password\n' "${C_GREEN}" "${C_RESET}"
-        printf '  %s0)%s Back to main menu\n' "${C_YELLOW}" "${C_RESET}"
+        ui_top "02  HASH IDENTIFICATION & CRACKING" "hashcat / john / built-in Python"
+        ui_row "1)" "Identify hash type" "regex"
+        ui_row "2)" "Crack hash with wordlist" "auto backend"
+        ui_row "3)" "Generate hashes (string or file)" "stdlib"
+        ui_row "4)" "Verify a candidate password" "check"
+        ui_row "0)" "Back to main menu" ""
         prompt_default "Choose" "0" c
         case "$c" in
             1) hash_identify ;;

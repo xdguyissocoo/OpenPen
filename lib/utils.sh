@@ -58,20 +58,30 @@ utils_logs() {
     pause
 }
 
+utils_urlcheck() {
+    section "URL masking / typosquat inspector"
+    prompt_default "Paste a suspicious URL" "" u
+    [[ -n "$u" ]] || { err "No URL entered."; pause; return; }
+    python3 "${OPENPEN_HOME}/tools/url_inspect.py" "$u"
+    pause
+}
+
 menu_utils() {
     while true; do
-        section "07  WORDLIST & UTILITIES"
-        printf '  %s1)%s Generate custom wordlist\n' "${C_GREEN}" "${C_RESET}"
-        printf '  %s2)%s Base64 / URL / hash encoder\n' "${C_GREEN}" "${C_RESET}"
-        printf '  %s3)%s Random local MAC address\n' "${C_GREEN}" "${C_RESET}"
-        printf '  %s4)%s View / clear session log\n' "${C_GREEN}" "${C_RESET}"
-        printf '  %s0)%s Back to main menu\n' "${C_YELLOW}" "${C_RESET}"
+        ui_top "07  WORDLIST & UTILITIES" "Generators, encoders and defensive checks"
+        ui_row "1)" "Generate custom wordlist" "python"
+        ui_row "2)" "Base64 / URL / hash encoder" "python"
+        ui_row "3)" "URL masking / typosquat inspector" "defensive"
+        ui_row "4)" "Random local MAC address" "lab"
+        ui_row "5)" "View / clear session log" "logs"
+        ui_row "0)" "Back to main menu" ""
         prompt_default "Choose" "0" c
         case "$c" in
             1) utils_wordlist ;;
             2) utils_encode ;;
-            3) utils_mac ;;
-            4) utils_logs ;;
+            3) utils_urlcheck ;;
+            4) utils_mac ;;
+            5) utils_logs ;;
             0) return ;;
             *) err "Invalid choice." ;;
         esac

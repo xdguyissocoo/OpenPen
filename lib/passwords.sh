@@ -46,11 +46,11 @@ pw_builtin() {
 
 menu_passwords() {
     while true; do
-        section "03  PASSWORD / SERVICE LOGIN AUDIT"
-        printf '  %s1)%s Hydra single-service wordlist audit (if installed)\n' "${C_GREEN}" "${C_RESET}"
-        printf '  %s2)%s Built-in bounded HTTP Basic / FTP check (no deps)\n' "${C_GREEN}" "${C_RESET}"
-        printf '  %s3)%s Generate a wordlist (module 7)\n' "${C_GREEN}" "${C_RESET}"
-        printf '  %s0)%s Back to main menu\n' "${C_YELLOW}" "${C_RESET}"
+        ui_top "03  PASSWORD / SERVICE LOGIN AUDIT" "Authorized targets only · rate-limited"
+        ui_row "1)" "Hydra single-service wordlist audit" "$(ui_status_badge hydra)"
+        ui_row "2)" "Built-in bounded HTTP Basic / FTP check" "stdlib"
+        ui_row "3)" "Generate a wordlist (module 7)" "helper"
+        ui_row "0)" "Back to main menu" ""
         prompt_default "Choose" "0" c
         case "$c" in
             1) pw_hydra ;;

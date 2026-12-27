@@ -23,59 +23,82 @@ deps_status() {
         hint "Then: pkg install -y nmap aircrack-ng hydra john dnsutils whois apache2-utils"
         hint "Not every package (e.g. hashcat/wrk) is available on Android; OpenPen"
         hint "automatically falls back to its built-in Python modules when missing."
-    elif have_cmd apt-get; then
-        hint "Debian/Ubuntu: sudo apt install -y nmap aircrack-ng hashcat john hydra apache2-utils dnsutils whois"
+    else
+        case "$(pkg_manager)" in
+            apt)    hint "Debian/Ubuntu: sudo apt install -y nmap aircrack-ng hashcat john hydra apache2-utils dnsutils whois" ;;
+            dnf)    hint "Fedora: sudo dnf install -y nmap aircrack-ng hashcat john hydra httpd-tools bind-utils whois" ;;
+            pacman) hint "Arch: sudo pacman -S nmap aircrack-ng hashcat john hydra apache bind dnsutils" ;;
+            zypper) hint "openSUSE: sudo zypper install nmap aircrack-ng hashcat john hydra apache2-utils bind-utils whois" ;;
+        esac
     fi
     pause
 }
 
 deps_install_core() {
     section "Install core dependencies"
-    if is_termux && have_cmd pkg; then
-        pkg update -y && pkg install -y git python3 curl figlet
-    elif have_cmd apt-get; then
-        sudo apt-get update && sudo apt-get install -y git python3 curl figlet
-    else
-        err "Unsupported package manager; install git, python3, curl and figlet manually."
-    fi
+    local pm; pm="$(pkg_manager)"
+    local su=""; [[ "$(id -u)" -ne 0 && "$pm" != "pkg" ]] && su="sudo"
+    case "$pm" in
+        pkg)    pkg update -y && pkg install -y git python3 curl figlet ;;
+        apt)    $su apt-get update -y && $su apt-get install -y git python3 curl figlet ;;
+        dnf)    $su dnf install -y git python3 curl figlet ;;
+        pacman) $su pacman -S --noconfirm git python3 curl figlet ;;
+        zypper) $su zypper install -y git python3 curl figlet ;;
+        *) err "Unsupported package manager; install git, python3, curl and figlet manually." ;;
+    esac
     pause
 }
 
 deps_install_optional() {
     section "Install optional toolset"
     if ! openpen_auth_gate "Package installation" "device package manager"; then pause; return; fi
-    if is_termux && have_cmd pkg; then
-        warn "Enabling Termux root-repo (for aircrack-ng / nmap)..."
-        pkg install -y root-repo || warn "root-repo enable failed; continuing with available repos."
-        local pkgs=(nmap aircrack-ng hydra john dnsutils whois apache2-utils)
-        local p
-        for p in "${pkgs[@]}"; do
-            printf '\n%s[*] Installing %s ...%s\n' "${C_CYAN}" "$p" "${C_RESET}"
-            pkg install -y "$p" || warn "Could not install ${p} (may be unavailable on this device)."
-        done
-        hint "Optional: 'pkg install -y hashcat wrk' if your Termux repo provides them."
-    elif have_cmd apt-get; then
-        sudo apt-get update
-        local pkgs=(nmap aircrack-ng hashcat john hydra apache2-utils dnsutils whois wrk)
-        local p
-        for p in "${pkgs[@]}"; do
-            printf '\n%s[*] Installing %s ...%s\n' "${C_CYAN}" "$p" "${C_RESET}"
-            sudo apt-get install -y "$p" || warn "Could not install ${p}."
-        done
-    else
-        err "No supported package manager found."
-    fi
+    local pm; pm="$(pkg_manager)"
+    local su=""; [[ "$(id -u)" -ne 0 && "$pm" != "pkg" ]] && su="sudo"
+    local pkgs=()
+    case "$pm" in
+        pkg)
+            warn "Enabling Termux root-repo (for aircrack-ng / nmap)..."
+            pkg install -y root-repo || warn "root-repo enable failed; continuing."
+            pkgs=(nmap aircrack-ng hydra john dnsutils whois apache2-utils)
+            ;;
+        apt)
+            $su apt-get update -y
+            pkgs=(nmap aircrack-ng hashcat john hydra apache2-utils dnsutils whois wrk)
+            ;;
+        dnf)
+            pkgs=(nmap aircrack-ng hashcat john hydra httpd-tools bind-utils whois wrk)
+            ;;
+        pacman)
+            pkgs=(nmap aircrack-ng hashcat john hydra apache bind dnsutils wrk)
+            ;;
+        zypper)
+            $su zypper refresh
+            pkgs=(nmap aircrack-ng hashcat john hydra apache2-utils bind-utils whois wrk)
+            ;;
+        *) err "No supported package manager found."; pause; return ;;
+    esac
+    local p
+    for p in "${pkgs[@]}"; do
+        printf '\n%s[*] Installing %s ...%s\n' "${C_CYAN}" "$p" "${C_RESET}"
+        case "$pm" in
+            pkg)    pkg install -y "$p" ;;
+            apt)    $su apt-get install -y "$p" ;;
+            dnf)    $su dnf install -y "$p" ;;
+            pacman) $su pacman -S --noconfirm "$p" ;;
+            zypper) $su zypper install -y "$p" ;;
+        esac || warn "Could not install ${p} (may be unavailable on this system)."
+    done
     ok "Optional dependency pass complete. Missing tools have built-in fallbacks."
     pause
 }
 
 menu_deps() {
     while true; do
-        section "08  DEPENDENCIES & TOOL INSTALLER"
-        printf '  %s1)%s Show installed / missing tools\n' "${C_GREEN}" "${C_RESET}"
-        printf '  %s2)%s Install core packages (git, python3, curl, figlet)\n' "${C_GREEN}" "${C_RESET}"
-        printf '  %s3)%s Install optional security tools\n' "${C_GREEN}" "${C_RESET}"
-        printf '  %s0)%s Back to main menu\n' "${C_YELLOW}" "${C_RESET}"
+        ui_top "08  DEPENDENCIES & INSTALLER" "Termux · apt · dnf · pacman"
+        ui_row "1)" "Show installed / missing tools" "status"
+        ui_row "2)" "Install core packages" "git/python3"
+        ui_row "3)" "Install optional security tools" "root"
+        ui_row "0)" "Back to main menu" ""
         prompt_default "Choose" "0" c
         case "$c" in
             1) deps_status ;;
